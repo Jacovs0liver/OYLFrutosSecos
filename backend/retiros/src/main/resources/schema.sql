@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS puntos (
+    id INT PRIMARY KEY,
+    nombre VARCHAR(255) NOT NULL,
+    direccion VARCHAR(255) NOT NULL,
+    horario VARCHAR(255) NOT NULL,
+    latitud DOUBLE PRECISION NOT NULL,
+    longitud DOUBLE PRECISION NOT NULL
+);
