@@ -1,0 +1,17 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=OYL Revision Academica, OU=DSY1105
+Signer #1 certificate SHA-256 digest: 2162d7d99edc7f35f7ea567c3f0ceda162cc0b5634ffe5b7f89cf031184a4f41
+Signer #1 certificate SHA-1 digest: dca81cdca31569dc2967a5bc8642de11a25b72cc
+Signer #1 certificate MD5 digest: c64260eabf542f856f7fd7605fe8f285
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 3072
+Signer #1 public key SHA-256 digest: 40a128d6002186eee59beaba7c728a985791401c79a9bfb72ce41d8d7ef3cdc0
+Signer #1 public key SHA-1 digest: 16513efbbba85c35e6a8348dc432f89b697dcf67
+Signer #1 public key MD5 digest: a1995d9448174deb55ba61d2d4abe28e

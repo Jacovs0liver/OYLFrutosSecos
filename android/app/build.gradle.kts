@@ -1,9 +1,12 @@
+import org.gradle.testing.jacoco.tasks.JacocoReport
 plugins {
+    jacoco
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.kapt)
 }
+jacoco { toolVersion = "0.8.13" }
 android {
     namespace = "cl.oyl.frutossecos"
     compileSdk = 36
@@ -64,7 +67,7 @@ dependencies {
 }
 
 android.buildTypes.getByName("debug") {
-    enableUnitTestCoverage = true
+    enableUnitTestCoverage = false
     enableAndroidTestCoverage = true
 }
 
@@ -90,6 +93,8 @@ if (firebaseJson.exists()) {
 
 android.testOptions.unitTests.isIncludeAndroidResources = true
 tasks.withType<Test>().configureEach {
+    inputs.property("probarCalendario", System.getenv("OYL_PROBAR_CALENDARIO").orEmpty())
+    inputs.property("probarServicios", System.getenv("OYL_PROBAR_SERVICIOS").orEmpty())
     // Robolectric descarga su imagen de pruebas usando las propiedades de red del entorno.
     listOf("http.proxyHost","http.proxyPort","https.proxyHost","https.proxyPort",
         "http.nonProxyHosts","javax.net.ssl.trustStore").forEach { nombre ->
@@ -107,4 +112,41 @@ if (!archivoFirma.isNullOrBlank()) {
         keyPassword = storePassword
     }
     android.buildTypes.getByName("release").signingConfig = android.signingConfigs.getByName("revision")
+}
+
+tasks.register<JacocoReport>("coberturaLogica") {
+    dependsOn("testDebugUnitTest")
+    val clases = layout.buildDirectory.dir("tmp/kotlin-classes/debug")
+    classDirectories.setFrom(fileTree(clases) {
+        // Lógica escrita en Kotlin: datos, dominio y presentación. La UI Compose y los
+        // adaptadores de plataforma se comprueban aparte en el dispositivo.
+        include("cl/oyl/frutossecos/data/**", "cl/oyl/frutossecos/domain/**", "cl/oyl/frutossecos/ui/*.class")
+        exclude("**/OylAppKt*", "**/ComposableSingletons*")
+    })
+    sourceDirectories.setFrom("src/main/java")
+    executionData.setFrom(fileTree(layout.buildDirectory) {
+        include("jacoco/testDebugUnitTest.exec")
+    })
+    reports { xml.required.set(true); html.required.set(true) }
+    doLast {
+        val reporte = reports.xml.outputLocation.get().asFile.readText()
+        val lineas = Regex("""<counter type="LINE" missed="(\d+)" covered="(\d+)"/>""").findAll(reporte).last()
+        val omitidas = lineas.groupValues[1].toLong()
+        val cubiertas = lineas.groupValues[2].toLong()
+        println("Cobertura de lógica: $cubiertas / ${cubiertas + omitidas} líneas")
+        check(cubiertas * 100 >= 80 * (cubiertas + omitidas)) { "Cobertura inferior al 80%" }
+    }
+}
+
+val agentePruebas by configurations.creating
+dependencies { agentePruebas("net.bytebuddy:byte-buddy-agent:1.15.11") }
+tasks.withType<Test>().configureEach {
+    doFirst { jvmArgs("-javaagent:${agentePruebas.singleFile.absolutePath}") }
+}
+
+tasks.withType<Test>().configureEach {
+    extensions.configure<org.gradle.testing.jacoco.plugins.JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        includes = listOf("cl.oyl.frutossecos.*")
+    }
 }

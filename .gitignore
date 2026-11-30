@@ -1,0 +1,10 @@
+**/build/
+**/target/
+**/.gradle/
+**/.kotlin/
+**/.idea/
+**/local.properties
+**/datos/
+*.jks
+*.keystore
+google-services.json

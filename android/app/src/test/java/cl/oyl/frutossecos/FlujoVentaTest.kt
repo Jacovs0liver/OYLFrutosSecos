@@ -144,6 +144,26 @@ class FlujoVentaTest {
         vm.consumirMensaje(); assertNull(estado.mensaje)
     }
 
+    @Test fun historialAnteriorMantieneTransaccionLocalYNoMezclaUsuarios() {
+        registrar()
+        val usuario = estado.usuario!!
+        repo.cantidad(1,2)
+        val anterior = repo.dao.comprar(usuario.id,"Retiro en tienda","Contacto de prueba")
+        assertEquals(23,repo.dao.producto(1)?.stock)
+        repo.dao.avanzarPedido(anterior)
+        assertEquals("Confirmado",repo.dao.pedido(anterior)?.estado)
+        repo.dao.moverStock(1,usuario.id,-1,"Salida anterior")
+        assertEquals(22,repo.dao.producto(1)?.stock)
+        vm.actualizar(); esperar()
+        assertTrue(estado.pedidos.any { it.id == -anterior })
+        vm.salir(); esperar()
+        vm.ingresar("ana","Clave123","Cliente"); esperar()
+        assertEquals(usuario.id,estado.usuario?.id)
+        vm.abrir(Ruta.Confirmacion); esperar()
+        vm.prepararPago("Retiro en tienda","x"); esperar()
+        assertTrue(estado.errores.containsKey("contacto"))
+    }
+
     private fun OylDao.guardarAvisoParaPrueba(usuario: Long): Long {
         guardarAviso(Aviso(usuarioId=usuario,titulo="Stock bajo",mensaje="Almendras",destino="Inventario"))
         return avisos(usuario).single().id
