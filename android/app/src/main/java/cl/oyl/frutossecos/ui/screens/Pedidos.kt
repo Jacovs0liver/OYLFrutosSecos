@@ -41,10 +41,10 @@ fun Pedidos(s: EstadoOyl, vm: OylViewModel) {
                             s.lineas.filter { it.pedidoId == p.id }.forEach { Text("${it.cantidad} × ${it.nombre} · ${pesos(it.precio.toLong() * it.cantidad)}") }
                             Text(p.modalidad)
                             Text(p.contacto)
-                            if (s.esAdmin) Text("Cliente #${p.usuarioId}")
+                            if (p.id < 0) Text("Pedido anterior guardado en el teléfono")
                         }
                     }
-                    if (s.esAdmin) Validaciones.siguienteEstado(p.estado)?.let { siguiente ->
+                    if (s.esAdmin && p.id > 0) Validaciones.siguienteEstado(p.estado)?.let { siguiente ->
                         Button(colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer), onClick = { vm.avanzarPedido(p.id) }, enabled = !s.ocupado) { Text("Marcar: $siguiente") }
                     }
                 }

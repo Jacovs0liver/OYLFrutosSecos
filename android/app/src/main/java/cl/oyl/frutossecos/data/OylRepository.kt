@@ -1,10 +1,13 @@
 package cl.oyl.frutossecos.data
 
+import android.content.SharedPreferences
+import cl.oyl.frutossecos.data.remote.*
+import java.util.UUID
 import cl.oyl.frutossecos.domain.Claves
 import cl.oyl.frutossecos.domain.ErrorFormulario
 import cl.oyl.frutossecos.domain.Validaciones
 
-class OylRepository(private val db: OylDatabase) {
+class OylRepository(private val db: OylDatabase, private val ajustes: SharedPreferences? = null, private val api: VentasApi = RetrofitInstance.ventas) {
     val dao = db.dao()
 
     fun iniciar() = db.runInTransaction {
@@ -101,9 +104,56 @@ class OylRepository(private val db: OylDatabase) {
     }
 
     fun cantidad(productoId: Long, cantidad: Int) = dao.cambiarCantidad(cliente().id, productoId, cantidad)
+    fun sesion(): String {
+        val u = requireNotNull(usuarioActual())
+        if (u.rol == "Administrador") return "Admin 123"
+        val prefs = requireNotNull(ajustes)
+        val llave = "cliente-${u.id}"
+        val uuid = prefs.getString(llave, null) ?: UUID.randomUUID().toString().also {
+            check(prefs.edit().putString(llave, it).commit())
+        }
+        return "Bearer $uuid"
+    }
+
+    fun sincronizarProductos() {
+        val productos = requireNotNull(api.productos().respuesta().body())
+        db.runInTransaction {
+            for (p in productos) {
+                val existente = dao.producto(p.id)
+                val copia = p.copy(imagen = existente?.imagen.orEmpty())
+                if (existente == null) dao.insertarProducto(copia) else dao.actualizarProducto(copia)
+            }
+        }
+    }
+
+    fun ventas() = api.pedidos(sesion()).respuesta().body().orEmpty()
+    fun movimientos() = api.movimientos(sesion()).respuesta().body().orEmpty()
+
     fun comprar(modalidad: String, contacto: String): Long {
         validarConfirmacion(modalidad, contacto)
-        return dao.comprar(cliente().id, modalidad, contacto.trim())
+        val u = cliente()
+        val items = dao.carrito(u.id).sortedBy { it.productoId }.map { ItemVenta(it.productoId, it.cantidad, it.precio) }
+        val prefs = requireNotNull(ajustes)
+        val llave = "compra-${u.id}"
+        val gson = com.google.gson.Gson()
+        val pendiente = prefs.getString(llave, null)?.let { gson.fromJson(it, Compra::class.java) }
+        val compra = pendiente ?: Compra(UUID.randomUUID().toString(), modalidad, contacto.trim(), items)
+        check(prefs.edit().putString(llave, gson.toJson(compra)).commit())
+        val id = try {
+            requireNotNull(api.comprar(sesion(), compra).respuesta().body())
+        } catch (error: retrofit2.HttpException) {
+            if (error.code() in 400..499) {
+                prefs.edit().remove(llave).commit()
+                if (error.code() == 409) {
+                    sincronizarProductos()
+                    throw IllegalStateException("El precio o stock cambió. Revisa tu carrito.")
+                }
+            }
+            throw error
+        }
+        if (items == compra.items) dao.vaciarCarrito(u.id)
+        check(prefs.edit().remove(llave).commit())
+        return id
     }
 
     fun validarConfirmacion(modalidad: String, contacto: String) {
@@ -118,7 +168,12 @@ class OylRepository(private val db: OylDatabase) {
         val errores = Validaciones.producto(nombre, categoria, descripcion, presentacion, precio, stock)
         if (errores.isNotEmpty()) throw ErrorFormulario(errores)
         val p = Producto(id = id ?: 0, nombre = nombre.trim(), categoria = categoria, descripcion = descripcion.trim(), presentacion = presentacion.trim(), precio = precio.toInt(), stock = anterior?.stock ?: stock.toInt(), imagen = imagen, activo = activo)
-        if (anterior == null) dao.insertarProducto(p) else dao.actualizarProducto(p)
+        val nuevoId = if (anterior == null) requireNotNull(api.crear(sesion(), p).respuesta().body()) else {
+            api.editar(sesion(), anterior.id, p).respuesta()
+            anterior.id
+        }
+        val copia = p.copy(id = nuevoId)
+        if (anterior == null) dao.insertarProducto(copia) else dao.actualizarProducto(copia)
     }
 
     fun moverStock(id: Long, entrada: Boolean, cantidad: String, motivo: String) {
@@ -129,10 +184,11 @@ class OylRepository(private val db: OylDatabase) {
             if (motivo.trim().length !in 3..180) put("motivo", "Explica el movimiento con entre 3 y 180 caracteres")
         }
         if (errores.isNotEmpty()) throw ErrorFormulario(errores)
-        dao.moverStock(id, u.id, if (entrada) n!! else -n!!, motivo)
+        api.mover(sesion(), id, Ajuste(if (entrada) n!! else -n!!, motivo)).respuesta()
     }
 
-    fun avanzarPedido(id: Long) { admin(); dao.avanzarPedido(id) }
+    fun avanzarPedido(id: Long, estado: String) { admin(); api.avanzar(sesion(), id, Cambio(estado)).respuesta() }
+    fun retirar(id: Long) { admin(); api.retirar(sesion(), id).respuesta() }
     fun leerAviso(id: Long) { usuarioActual()?.let { dao.leerAviso(id, it.id) } }
     fun salir() = dao.cerrarSesion()
 }

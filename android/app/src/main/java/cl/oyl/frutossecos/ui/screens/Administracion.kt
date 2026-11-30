@@ -40,6 +40,9 @@ fun GestionProducto(s: EstadoOyl, vm: OylViewModel) {
             Text("Visible en el catálogo")
             Switch(checked = activo, onCheckedChange = { vm.cambiarCampo("activo", it.toString()) })
         }
+        if (p != null && p.activo) {
+            TextButton(onClick = { vm.retirar(p.id) }, enabled = !s.ocupado) { Text("Retirar del catálogo") }
+        }
         Button(colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer), onClick = { vm.guardarProducto(p?.id, nombre, categoria, descripcion, presentacion, precio, stock, imagen, activo) }, enabled = !s.ocupado, modifier = Modifier.fillMaxWidth()) { Text("Guardar producto") }
     }
 }

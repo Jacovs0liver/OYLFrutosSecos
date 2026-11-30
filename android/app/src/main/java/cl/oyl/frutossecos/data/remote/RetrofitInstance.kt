@@ -9,6 +9,8 @@ object RetrofitInstance {
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
+    val ventas: VentasApi by lazy { cliente(8081).create(VentasApi::class.java) }
+
     val catalogo: CatalogoApi by lazy { cliente(8081).create(CatalogoApi::class.java) }
     val retiros: RetirosApi by lazy { cliente(8082).create(RetirosApi::class.java) }
 }

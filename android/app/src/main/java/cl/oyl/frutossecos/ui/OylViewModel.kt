@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 enum class Ruta(val titulo: String) {
@@ -49,8 +50,8 @@ data class EstadoOyl(
     val total: Long get() = carrito.sumOf { it.subtotal }
 }
 
-class OylViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = OylRepository(OylDatabase.obtener(app))
+class OylViewModel internal constructor(app: Application, private val repo: OylRepository) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, OylRepository(OylDatabase.obtener(app), app.getSharedPreferences("ventas", 0)))
     private val mutable = MutableStateFlow(EstadoOyl())
     val estado = mutable.asStateFlow()
 
@@ -63,15 +64,28 @@ class OylViewModel(app: Application) : AndroidViewModel(app) {
     private fun datos(actual: EstadoOyl): EstadoOyl {
         val u = repo.usuarioActual()
         val admin = u?.rol == "Administrador"
+        var avisoRed: String? = null
+        try { repo.sincronizarProductos() } catch (e: java.io.IOException) {
+            avisoRed = "Sin conexión con catálogo. Mostrando datos locales."
+        }
+        val ventas = if (u == null) emptyList() else try { repo.ventas() }
+            catch (e: java.io.IOException) { avisoRed = "Sin conexión. Pedidos sin actualizar."; null }
+        val anteriores = u?.let { repo.dao.pedidos(it.id, admin) }.orEmpty()
+        val lineasAnteriores = u?.let { repo.dao.lineas(it.id, admin) }.orEmpty()
+        val mismoUsuario = u != null && actual.usuario?.id == u.id
+        val pedidos = ventas?.map { it.pedido } ?: actual.pedidos.filter { mismoUsuario && it.id > 0 }
+        val lineas = ventas?.flatMap { venta -> venta.lineas.map { it.copy(pedidoId = venta.pedido.id) } }
+            ?: actual.lineas.filter { mismoUsuario && it.pedidoId > 0 }
         return actual.copy(
+            mensaje = avisoRed,
             usuario = u,
             productos = repo.dao.productos().filter { admin || it.activo },
             carrito = if (u != null && !admin) repo.dao.carrito(u.id) else emptyList(),
-            pedidos = u?.let { repo.dao.pedidos(it.id, admin) }.orEmpty(),
-            lineas = u?.let { repo.dao.lineas(it.id, admin) }.orEmpty(),
+            pedidos = pedidos + anteriores.map { it.copy(id = -it.id) },
+            lineas = lineas + lineasAnteriores.map { it.copy(pedidoId = -it.pedidoId) },
             avisos = u?.let { repo.dao.avisos(it.id) }.orEmpty(),
             puntos = repo.dao.puntos(),
-            movimientos = if (admin) repo.dao.movimientos() else emptyList()
+            movimientos = if (admin) try { repo.movimientos() } catch (e: java.io.IOException) { actual.movimientos } else emptyList()
         )
     }
 
@@ -87,7 +101,7 @@ class OylViewModel(app: Application) : AndroidViewModel(app) {
                     destino != null -> crearFormulario(destino, nuevo.productoId, nuevo)
                     else -> nuevo.formulario
                 }
-                mutable.value = nuevo.copy(cargando = false, ocupado = false, ruta = ruta, mensaje = exito, historial = if (destino != null) emptyList() else nuevo.historial, formulario = formulario)
+                mutable.value = nuevo.copy(cargando = false, ocupado = false, ruta = ruta, mensaje = nuevo.mensaje ?: exito, historial = if (destino != null) emptyList() else nuevo.historial, formulario = formulario)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -103,7 +117,43 @@ class OylViewModel(app: Application) : AndroidViewModel(app) {
         if (ruta in listOf(Ruta.Productos, Ruta.Inventario) && !s.esAdmin) { mensaje("Acceso exclusivo del Administrador"); return }
         if (ruta in listOf(Ruta.Inicio, Ruta.Carrito, Ruta.Confirmacion, Ruta.Pago, Ruta.PagoExitoso, Ruta.PagoFallido, Ruta.Pedidos, Ruta.Perfil, Ruta.Avisos) && s.usuario == null) { abrir(Ruta.Login); return }
         mutable.value = s.copy(ruta = ruta, productoId = productoId, errores = emptyMap(), mensaje = null, formulario = crearFormulario(ruta, productoId, s), pedidoCreado = if (ruta == Ruta.Confirmacion) s.pedidoCreado else null, historial = if (ruta == s.ruta) s.historial else (s.historial + Destino(s.ruta, s.productoId)).takeLast(20))
+        if (ruta in listOf(Ruta.Pedidos, Ruta.Inventario, Ruta.Catalogo, Ruta.Avisos, Ruta.Confirmacion)) actualizar()
     }
+
+    suspend fun escucharAvisos(usuario: Usuario) = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val prefs = app.getSharedPreferences("ventas", 0)
+        val sesion = repo.sesion()
+        val cursor = "ultimoAviso-${usuario.id}"
+        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            try {
+                val avisos = cl.oyl.frutossecos.data.remote.RetrofitInstance.ventas.avisos(sesion, prefs.getLong(cursor, 0), true)
+                for (a in avisos) {
+                    val actual = repo.usuarioActual()
+                    if (actual?.id != usuario.id || !actual.notificaciones) return@withContext
+                    val aviso = Aviso(usuarioId=usuario.id, titulo=a.titulo, mensaje=a.mensaje, destino=a.destino)
+                    repo.dao.insertarAviso(aviso)
+                    prefs.edit().putLong(cursor, a.id).commit()
+                    cl.oyl.frutossecos.AvisosPush.mostrar(app, aviso)
+                }
+                if (avisos.isNotEmpty()) {
+                    val lista = repo.dao.avisos(usuario.id)
+                    mutable.update { if (it.usuario?.id == usuario.id) it.copy(avisos = lista) else it }
+                }
+            } catch (e: CancellationException) { throw e }
+              catch (e: Exception) { kotlinx.coroutines.delay(3000) }
+        }
+    }
+
+    fun registrarPush() {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (repo.usuarioActual()?.notificaciones == true) {
+                val prefs = getApplication<Application>().getSharedPreferences("ventas", 0)
+                prefs.getString("token", null)?.let { cl.oyl.frutossecos.AvisosPush.registrar(repo, it) }
+            }
+        }
+    }
+    fun actualizar() = ejecutar { }
 
     fun volver() {
         if (mutable.value.ocupado) return
@@ -185,7 +235,9 @@ class OylViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun guardarProducto(id: Long?, nombre: String, categoria: String, descripcion: String, presentacion: String, precio: String, stock: String, imagen: String, activo: Boolean) = ejecutar(Ruta.Catalogo, "Producto guardado") { repo.guardarProducto(id, nombre, categoria, descripcion, presentacion, precio, stock, imagen, activo) }
     fun moverStock(id: Long, entrada: Boolean, cantidad: String, motivo: String) = ejecutar(exito = "Movimiento registrado") { repo.moverStock(id, entrada, cantidad, motivo) }
-    fun avanzarPedido(id: Long) = ejecutar(exito = "Estado actualizado") { repo.avanzarPedido(id) }
+    fun avanzarPedido(id: Long) = ejecutar(exito = "Estado actualizado") { repo.avanzarPedido(id, mutable.value.pedidos.first { it.id == id }.estado) }
+    fun retirar(id: Long) = ejecutar(Ruta.Catalogo, "Producto retirado") { repo.retirar(id) }
+
     fun leerAviso(id: Long, destino: String) {
         val ruta = Ruta.entries.firstOrNull { it.name == destino } ?: Ruta.Pedidos
         ejecutar(destino = ruta, exito = "Aviso marcado como leído") { repo.leerAviso(id) }

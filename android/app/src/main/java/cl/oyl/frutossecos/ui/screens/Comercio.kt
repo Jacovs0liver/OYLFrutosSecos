@@ -164,6 +164,7 @@ fun Confirmacion(s: EstadoOyl, vm: OylViewModel) {
             Text("Revisa tu pedido", style = MaterialTheme.typography.headlineSmall)
             s.carrito.forEach { Text("${it.cantidad} × ${it.nombre} · ${pesos(it.subtotal)}") }
             Text("Total: ${pesos(s.total)}", style = MaterialTheme.typography.titleLarge)
+            if (modalidad == "Retiro en tienda") FeriadosRetiro()
             Opciones(listOf("Retiro en tienda", "Despacho a domicilio"), modalidad) { vm.cambiarCampo("modalidad", it) }
             CampoFormularioTexto("Contacto y dirección", "contacto", s, vm)
             Button(colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer), onClick = { vm.prepararPago(modalidad, contacto) }, enabled = !s.ocupado, modifier = Modifier.fillMaxWidth()) { Text("Continuar al pago") }
