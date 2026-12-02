@@ -1,0 +1,10 @@
+cl.oyl.frutossecos.ConfiguracionPushTest:.
+cl.oyl.frutossecos.EstadoConsultaTest:.
+cl.oyl.frutossecos.FeriadoYAvisoTest:..
+cl.oyl.frutossecos.PersistenciaTest:....
+cl.oyl.frutossecos.ProductoQrTest:..
+cl.oyl.frutossecos.VentaRemotaTest:.
+
+Time: 56.509
+
+OK (11 tests)

@@ -1,0 +1,11 @@
+OK (11 tests)
+Success
+Performing Streamed Install
+Success
+Starting: Intent { cmp=cl.oyl.frutossecos.revision/cl.oyl.frutossecos.MainActivity }
+Status: ok
+Activity: cl.oyl.frutossecos.revision/cl.oyl.frutossecos.MainActivity
+ThisTime: 4215
+TotalTime: 84540
+WaitTime: 4712
+Complete

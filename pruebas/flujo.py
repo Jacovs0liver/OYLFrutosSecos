@@ -79,5 +79,9 @@ if __name__ == "__main__":
         procesos = {}
         try:
             probar(Path(d), procesos)
+        except Exception:
+            for log in sorted(Path(d).glob("*.log")):
+                print(log.name, "\n".join(log.read_text(errors="replace").splitlines()[-12:]))
+            raise
         finally:
             detener(procesos.values())

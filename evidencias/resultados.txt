@@ -1,0 +1,31 @@
+17 pruebas JVM Android, 11 instrumentadas en API 28 y 11 de Spring Boot aprobadas. Cobertura de lógica 511/564 (90,60 %).
+APK SHA-256 4c0302eb12f5816738ed8ebf841be53e2b2998a0379f6c031edab6ce667ef59d
+
+cl.oyl.frutossecos.CalendarioTest · incluyeElDiaActualYBuscaEnEneroAlTerminarElAnio
+cl.oyl.frutossecos.CalendarioTest · consultaRealDeChileConRetrofit
+cl.oyl.frutossecos.ConsultaRepositoryTest · propagaElErrorDeConexion
+cl.oyl.frutossecos.ConsultaRepositoryTest · consultaElIdSolicitado
+cl.oyl.frutossecos.ConsultaViewModelTest · noAsociaUnaFichaCentralAOtroProductoLocal
+cl.oyl.frutossecos.ConsultaViewModelTest · recuperaLosPuntosTrasUnError
+cl.oyl.frutossecos.FlujoVentaTest · compraUsaPrecioRevisadoYConservaCarritoAlRechazar
+cl.oyl.frutossecos.FlujoVentaTest · gestionDeProductosYAccesoPorRol
+cl.oyl.frutossecos.FlujoVentaTest · usuariosCaidoConservaCarritoYPermiteReintentar
+cl.oyl.frutossecos.FlujoVentaTest · historialAnteriorMantieneTransaccionLocalYNoMezclaUsuarios
+cl.oyl.frutossecos.ServiciosLocalesTest · retrofitLeeAmbosServiciosSpringBoot
+cl.oyl.frutossecos.ValidacionesTest · carritoRespetaStockYCantidadMaxima
+cl.oyl.frutossecos.ValidacionesTest · registroAdmitePerfilSinteticoValido
+cl.oyl.frutossecos.ValidacionesTest · clavesConSalesDistintasNoProducenMismoHash
+cl.oyl.frutossecos.ValidacionesTest · productoNoAdmitePrecioDecimalNiStockNegativo
+cl.oyl.frutossecos.ValidacionesTest · registroRechazaCamposVaciosYClaveDistinta
+cl.oyl.frutossecos.ValidacionesTest · pedidoTerminaEnEntregado
+cl.oyl.retiros.ConsultaTest · idDesconocidoDevuelve404
+cl.oyl.retiros.ConsultaTest · listaContieneLaSemilla
+cl.oyl.retiros.ConsultaTest · buscaPorId
+cl.oyl.catalogo.ConsultaTest · idDesconocidoDevuelve404
+cl.oyl.catalogo.ConsultaTest · listaContieneLaSemilla
+cl.oyl.catalogo.ConsultaTest · buscaPorId
+cl.oyl.catalogo.VentasTest · inventarioYBajaConservanElHistorial
+cl.oyl.catalogo.VentasTest · dosClientesCompitenPorLaUltimaUnidad
+cl.oyl.catalogo.VentasTest · rechazoRevierteTodasLasLineas
+cl.oyl.catalogo.VentasTest · compraRepetidaConservaStockYEstado
+cl.oyl.usuarios.UsuariosTest · cadaClienteActualizaSoloSuPerfil

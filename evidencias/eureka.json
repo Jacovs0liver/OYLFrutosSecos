@@ -1,0 +1,34 @@
+[
+  {
+    "app": "GATEWAY",
+    "status": "UP",
+    "port": {
+      "$": 8080,
+      "@enabled": "true"
+    }
+  },
+  {
+    "app": "CATALOGO",
+    "status": "UP",
+    "port": {
+      "$": 8082,
+      "@enabled": "true"
+    }
+  },
+  {
+    "app": "PRODUCTOS",
+    "status": "UP",
+    "port": {
+      "$": 8081,
+      "@enabled": "true"
+    }
+  },
+  {
+    "app": "USUARIOS",
+    "status": "UP",
+    "port": {
+      "$": 8083,
+      "@enabled": "true"
+    }
+  }
+]

@@ -1,102 +1,75 @@
-# OYL Frutos Secos · Revisión Control 3
+# OYL Frutos Secos · Corrección EFT
 
-DSY1105 Desarrollo de Aplicaciones Móviles, sección 004D. Oliver Jacobs. Revisión posterior a la entrega. La carpeta android contiene el proyecto Android Studio y backend el proyecto Maven con catálogo y retiros. La aplicación de revisión se instala junto con la anterior en el teléfono. Mantiene el diseño, las fotos, los roles, el QR, el mapa y el pago simulado.
+DSY1105, sección 004D. La rama local `correccion-eft` procede de `revision-control3` en `5e7d337`.
 
-## Ejecutar desde Windows
+## Arranque en Windows
 
-1. Descomprime los ZIP de fuentes. Abre **Android Studio** en la carpeta que contiene settings.gradle.kts. Usa JDK 17, SDK 36 y el wrapper incluido. Los JAR ejecutables del paquete permiten iniciar Spring aunque no tengas Maven.
-2. Crea una carpeta para la demostración en el PC. Copia allí catalogo-1.0.0.jar y retiros-1.0.0.jar. Abre **dos PowerShell en esa carpeta**. Ejecuta un comando en cada una.
-
-~~~powershell
-java -jar catalogo-1.0.0.jar
-java -jar retiros-1.0.0.jar
-~~~
-
-3. Comprueba en el navegador http://127.0.0.1:8081/api/productos/1 y http://127.0.0.1:8082/api/puntos. Catálogo guarda productos, stock, pedidos, líneas, movimientos y avisos en datos/catalogo.mv.db. Retiros guarda los puntos en datos/retiros.mv.db. Los scripts schema.sql y data.sql se ejecutan al arrancar. Reinicia siempre en la misma carpeta para recuperar tus datos.
-4. Enchufa el HONOR por USB, acepta la depuración y usa una tercera PowerShell.
+1. Descomprime el ZIP. Necesitas Java 17 en PATH, Python 3 y Android SDK Platform Tools.
+2. En PowerShell, desde la carpeta del ZIP descomprimido, ejecuta `py -3 iniciar.py`. El lanzador abre los cinco JAR y espera a que respondan las rutas. Abre [Eureka](http://127.0.0.1:8761) y la [ficha de almendras](http://127.0.0.1:8080/api/catalogo/1).
+3. Conecta el HONOR por USB y acepta la depuración. Desde la terminal de Android Studio o una segunda PowerShell ejecuta:
 
 ~~~powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb devices -l
-& $adb reverse tcp:8081 tcp:8081
-& $adb reverse tcp:8082 tcp:8082
-& $adb reverse --list
-& $adb install -r .\OYL-Revision.apk
+& $adb reverse tcp:8080 tcp:8080
+& $adb install -r .\OYL-EFT.apk
 ~~~
 
-   Ajusta la ruta del APK o ejecuta desde la carpeta que lo contiene. Abre **OYL Frutos Secos · Revisión**. Con varios dispositivos, agrega `-s SERIAL` antes de cada operación. La variante debug de Android Studio y la release de revisión pueden tener claves diferentes. Usa el emulador para debug si el HONOR ya tiene la release.
-5. Para compilar Spring desde las fuentes, ejecuta `mvn clean package` desde backend con Maven 3.9 y JDK 17. Cada carpeta target tendrá su JAR.
+Agrega `-s SERIAL` después de `$adb` si hay más de un dispositivo. El APK conserva el identificador `cl.oyl.frutossecos.revision`. Si Android informa incompatibilidad de firma, conserva la instalación actual y utiliza un emulador o firma la EFT con la llave que se usó en ese HONOR.
 
-## Mostrar una compra en la defensa
+Ctrl+C detiene los cinco procesos. Los archivos y registros quedan en `demo`. Relanza desde la misma carpeta. Para recuperar datos de Control 3, con los servicios detenidos copia el respaldo de los archivos H2 `catalogo.mv.db` y `retiros.mv.db` a `demo/datos`. Usa una copia de ensayo. El perfil remoto se crea al volver a entrar en Android con el cliente original. La compra conserva el identificador de sesión local anterior.
 
-1. Entra como administrador de demostración, alias **admin**, clave **123**. Anota el stock real de un producto activo en Inventario y en la URL del producto. Crea un producto de prueba, edítalo y usa **Retirar del catálogo** para demostrar el DELETE lógico. La baja conserva el historial y la edición de la ficha permite reactivarlo.
-2. Registra un cliente académico en esta copia. Agrega dos unidades de un producto con existencia suficiente. En Confirmar pedido, la modalidad de retiro muestra el próximo feriado publicado para Chile. Requiere internet en el teléfono; si el calendario falla, el cliente puede continuar.
-3. Pulsa Rechazar compra y verifica el carrito. Acepta después y anota el número de pedido. Actualiza la URL del producto en el PC: el stock debe bajar dos unidades. Cierra y vuelve a abrir la app. Revisa el pedido como cliente y después como administrador. Avanza el estado y comprueba que el stock se mantiene.
-4. Para la demostración con dos equipos, conecta cada uno por USB y repite ambos túneles por número de serie. Con el administrador abierto en un dispositivo y un cliente en el otro, acepta el permiso de notificaciones si Android lo solicita. Comprueba el aviso de pedido nuevo, accede a la bandeja y cambia el estado. El cliente recibe su actualización.
-5. Abre el historial Git de la rama revision-control3 y el tablero privado de revisión. Muestra el cambio correspondiente a cada tarjeta. El paquete Git permite trabajar localmente con el historial anterior sin escribir en el repositorio evaluado.
+## Arquitectura
 
-## Qué hace cada capa
+![Arquitectura EFT](evidencias/arquitectura.png)
 
-La vista Pago llama a OylViewModel.comprar. OylRepository envía una Compra mediante VentasApi y conserva su clave de solicitud para los reintentos. VentasController delega en Comercio.comprar. Dentro de una transacción se verifican precio y existencia, se actualiza el stock y se insertan cabecera, líneas, movimientos y avisos. Una petición repetida conserva el número de pedido. El cliente borra su carrito al recibir confirmación. La lectura de precios, pedidos y stock para los demás dispositivos sale de Spring. Room conserva perfiles, sesión, carrito, fotos locales y caché del catálogo en oyl.db. El token de cada perfil de cliente identifica su historial en ese dispositivo. Es un entorno académico por USB con los servidores enlazados a 127.0.0.1.
+| Componente | Puerto | Responsabilidad y persistencia |
+|---|---:|---|
+| Eureka | 8761 | Registra instancias y puertos. |
+| Gateway | 8080 | Punto de entrada de Retrofit. Enruta por nombre de servicio mediante Eureka. |
+| Usuarios | 8083 | Guarda el perfil comercial del cliente en `usuarios.mv.db`. El acceso local y los formularios siguen en Room. |
+| Catálogo | 8082 | Consulta fichas en Productos utilizando su nombre de servicio. Guarda puntos de retiro en `retiros.mv.db`. |
+| Productos | 8081 | CRUD, inventario, pedidos, estados y avisos. Guarda sus tablas en `catalogo.mv.db`, el nombre histórico del archivo. Consulta Usuarios antes de comprar. |
 
-| Servicio | Rutas |
-|---|---|
-| Catálogo, 8081 | GET /api/productos, GET /api/productos/{id}, POST /api/productos, PUT y DELETE /api/productos/{id} |
-| Inventario, 8081 | POST /api/productos/{id}/movimientos, GET /api/movimientos |
-| Pedidos, 8081 | POST y GET /api/pedidos, PUT /api/pedidos/{id}/estado |
-| Avisos, 8081 | GET /api/avisos?desde=0&esperar=true, PUT /api/dispositivos |
-| Retiros, 8082 | GET /api/puntos, GET /api/puntos/{id} |
-| Calendario público | GET https://date.nager.at/api/v3/PublicHolidays/2026/CL (el año se calcula en horario de Santiago) |
+Antes, Android hablaba directamente con los puertos 8081 y 8082 y había dos servicios. Ahora Android usa 8080 para el backend OYL y las llamadas internas utilizan descubrimiento. La API pública de feriados Nager.Date conserva su URL. Los tres servicios de negocio abren archivos H2 distintos. Los servicios escuchan en loopback para la demostración por USB. La cuenta de administrador académica se conserva.
 
-En Android Studio, **Shift dos veces** busca clases. Abre VentasApi, OylRepository, OylViewModel, Comercio y VentasController. Ctrl+B abre la declaración. Para inspeccionar Room usa una instalación debug y App Inspection → Database Inspector → oyl.db. Para Spring, abre schema.sql y data.sql en cada módulo y muestra el GET antes y después de una operación.
+## Demostración de la compra
 
-## Notificaciones
+1. Muestra el listado de instancias UP y abre la ficha por el gateway. En Android Studio pulsa Shift dos veces y busca `RetrofitInstance`. Muestra la URL única.
+2. Como administrador, crea y edita un producto. Desde cliente, anota su stock, agrega dos unidades y acepta la compra. Muestra el número de pedido y el descuento. En administración, cambia su estado y comprueba el stock. La baja lógica conserva el historial.
+3. Abre `OylRepository.comprar`, `VentasController.comprar`, `ClientesRemotos.verificar` y `Comercio.comprar`. El perfil se verifica antes de tocar inventario. La transacción de Productos escribe el pedido, sus líneas, el descuento y los movimientos. El UUID de solicitud devuelve el mismo pedido cuando se reintenta.
+4. Detén y vuelve a arrancar desde la misma carpeta. Muestra el producto y el pedido. `evidencias/integracion.txt` incluye la caída de Usuarios y el reinicio total sobre bases temporales.
+5. Abre el detalle y la opción de retiro para mostrar el catálogo y la API de feriados. Las fuentes de Android conservan las pantallas, recursos, QR, cámara y mapa del proyecto anterior.
 
-La demo USB usa una solicitud HTTP en espera. Spring la despierta al confirmar la transacción y Android guarda el aviso y publica una notificación del sistema. Este modo funciona mientras la aplicación mantiene la escucha. Para avisos con la aplicación en segundo plano o sin proceso activo, la integración incluye Firebase Cloud Messaging y un servicio Android de recepción.
+## Prueba Firebase en el HONOR
 
-Para activar FCM, registra en un proyecto Firebase propio la app **cl.oyl.frutossecos.revision**, guarda su google-services.json en android/app y recompila la APK. En la terminal del catálogo define OYL_FIREBASE_PROJECT con el ID del proyecto y GOOGLE_APPLICATION_CREDENTIALS con la ruta al archivo privado de una cuenta con permiso de envío FCM. Reinicia Spring y permite las notificaciones en Android. No subir la clave de servicio al repositorio. Si se incorporan los parámetros de Firebase al APK, la app utiliza FCM para evitar avisos duplicados.
+La APK incorpora la configuración cliente del `google-services.json` adjunto. La configuración se verificó en el APK y desde Android. Para regenerar, pon el archivo original en `android/app` (ignorado por Git) y compila `assembleRelease` con `OYL_ALMACEN` y `OYL_CLAVE_FIRMA` en tu terminal. La llave y su contraseña quedan en el respaldo privado de firma.
 
-## Pruebas y firma
-
-Desde android, con JDK 17 y los servicios ya iniciados:
+Antes de ejecutar el lanzador, configura en esa misma PowerShell el ID del proyecto y la ubicación local del archivo privado de la cuenta de servicio autorizada para FCM HTTP v1:
 
 ~~~powershell
-$env:OYL_PROBAR_SERVICIOS = "1"
-$env:OYL_PROBAR_CALENDARIO = "1"
-.\gradlew.bat testDebugUnitTest coberturaLogica
-.\gradlew.bat connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.servidores=1
+$env:OYL_FIREBASE_PROJECT = "<ID de tu proyecto>"
+$env:GOOGLE_APPLICATION_CREDENTIALS = "<ruta absoluta al archivo privado en tu PC>"
+py -3 iniciar.py
 ~~~
 
-Para las instrumentadas utiliza el emulador o un dispositivo de prueba con los túneles activos. La prueba de venta remota crea un producto de prueba y al terminar lo retira. Usa una carpeta de datos de ensayo. La cobertura se mide en líneas de las capas de datos, dominio y estado/ViewModels. El informe HTML queda en app/build/reports/jacoco/coberturaLogica/html/index.html. Una prueba del servidor real se omite si OYL_PROBAR_SERVICIOS está desactivada.
+Entra como cliente en el HONOR, activa los avisos del perfil y concede el permiso del sistema. Deja un pedido pendiente, pulsa Inicio y cambia el estado desde un segundo Android con sesión de administrador. Busca la notificación en la bandeja del HONOR antes de volver a abrir la aplicación. Cuando conectes un emulador y el HONOR al mismo PC, configura el túnel 8080 en ambos con su número de serie.
 
-Firma de esta copia: almacén académico dedicado, alias **oyl-revision**. Para regenerarla en Android Studio, Build → Generate Signed App Bundle or APK → APK → selecciona la llave y la variante release. Por Gradle define OYL_ALMACEN (ruta absoluta) y OYL_CLAVE_FIRMA, y ejecuta `.\gradlew.bat assembleRelease`. Verifica el certificado con apksigner verify --verbose --print-certs. Mantén el respaldo de la firma fuera de Git.
+`demo/productos.log` registra si hay un dispositivo asociado y si Google aceptó o rechazó el mensaje. Para consultar Android utiliza `& $adb logcat -s OYL`. El aviso en la bandeja acredita recepción. La inicialización del SDK, el canal local y el estado de envío en servidor son comprobaciones distintas. La causa de los avisos anteriores no pudo establecerse con los registros disponibles.
 
-[Tablero de esta revisión](https://trello.com/b/ArkksPAF/oyl-frutos-secos-revisi%C3%B3n-control-3)
+## Pruebas e historial
 
-## Pantallas y navegación
+- Backend desde `backend`: `mvn clean package`.
+- Integración desde la raíz y con la demo detenida: `py -3 pruebas/flujo.py`.
+- Android desde `android`: `.\gradlew.bat coberturaLogica` y `.\gradlew.bat connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.servidores=1`. Para las pruebas contra servicios reales inicia la demo, configura el túnel y define `OYL_PROBAR_SERVICIOS=1` y `OYL_PROBAR_CALENDARIO=1` en PowerShell.
+- Informe de cobertura: `evidencias/cobertura/html/index.html`. La medición corresponde a líneas de datos, dominio y estado de presentación. El archivo `evidencias/resultados.txt` registra pruebas y SHA-256 del APK.
+- Historial desde el ZIP: `git clone -b correccion-eft OYL-EFT.bundle OYL-Local`.
+- [Tablero de Trello EFT](https://trello.com/b/GaPVv0hk/oyl-frutos-secos-eft).
 
-Las 18 rutas están declaradas en `ui/OylViewModel.kt`. Bienvenida, Registro y Login dan acceso. Inicio, Mapa, Catálogo, Detalle y Escáner QR permiten buscar productos. Carrito, Confirmación, Pago, Pago exitoso y Pago fallido forman el recorrido de compra. Productos e Inventario corresponden al administrador. Pedidos, Avisos y Perfil dependen del usuario que inició sesión.
+## Fuentes del curso y decisiones técnicas
 
-## Abrir el historial local
+El feedback del 2 de diciembre establece Gateway, Eureka, tres servicios y bases separadas. La pauta EFT 077 pide microservicios funcionales con persistencia, la 074 establece las pruebas de lógica y la API externa y la clase 067 enseña Retrofit y CRUD. La clase menciona PostgreSQL y permite utilizar otra base. El ejemplo 107 aporta las interfaces y DTO del cliente. El correo «Horario y condiciones ET y solicitudes de VcM» pide llegar con frontend y backend preparados. En las fuentes accesibles no se identificó un POM docente de DSY1105 que fije las versiones exactas de Cloud ni un motor obligatorio. Se conservaron Java 17, Spring Boot 3.5.4, JdbcClient y H2 archivo. Spring Cloud 2025.0.0 se eligió por compatibilidad, con Eureka y Gateway WebFlux. El lanzador usa procesos Java locales.
 
-Descomprime el paquete y abre PowerShell en su carpeta. Ejecuta `git clone -b revision-control3 .\OYL-Historial.bundle OYL-Revision` y después `git -C OYL-Revision log --oneline --graph --all`. La carpeta creada contiene android y backend. El enlace de origen de esa copia apunta al archivo local. La revisión posterior a la entrega requiere autorización del profesor antes de publicar.
+## Resultados de esta compilación
 
-## Mostrar la persistencia en Spring
-
-Consulta el mismo producto antes y después de comprar. Detén catálogo con Ctrl+C, vuelve a iniciarlo desde la misma carpeta y repite el GET. Comprueba también el pedido iniciando sesión con el mismo perfil de Android. Para consultar las tablas directamente, detén catálogo y ejecuta desde la carpeta de los JAR:
-
-~~~powershell
-java --% -Dloader.main=org.h2.tools.Shell -cp catalogo-1.0.0.jar org.springframework.boot.loader.launch.PropertiesLauncher -url "jdbc:h2:file:./datos/catalogo;IFEXISTS=TRUE" -user "" -password ""
-~~~
-
-En Windows PowerShell, `--%` conserva los argumentos vacíos para H2. La configuración entregada utiliza usuario y contraseña vacíos. En H2 consulta `SELECT id, nombre, stock FROM productos;` y `SELECT id, estado, total FROM pedidos ORDER BY id DESC;`. Sal con `quit` y reinicia catálogo.
-
-## Evidencia para la evaluación
-
-La revisión local incorpora la APK y la comprobación de su firma en `distribucion/`. El respaldo privado del almacén se entrega por separado. Trello.md enlaza las tarjetas de esta revisión. Para el video individual usa el guion de cinco minutos del paquete y muestra tu propio recorrido en la aplicación. El documento 076 incluido conserva las preguntas y respuestas oficiales.
-
-## Resultados de esta revisión
-
-Android JVM: 16 pruebas aprobadas. Spring Boot: 10 pruebas aprobadas. Emulador API 28: 10 pruebas instrumentadas aprobadas. JaCoCo: 504 de 556 líneas de lógica (90.65 %). La medición cubre datos, dominio y estado de presentación. Las pantallas Compose y la integración con Android se comprueban aparte. El informe navegable está en evidencias/cobertura/html/index.html.
-
-El APK abrió en un emulador Android 9. El ensayo físico en el HONOR y la recepción FCM con la aplicación cerrada siguen pendientes. La copia usa un identificador y un certificado nuevos. Las cuentas y los datos privados de la instalación anterior permanecen en esa instalación.
+17 pruebas JVM Android, 11 instrumentadas en API 28 y 11 de Spring Boot aprobadas. Cobertura de lógica 511/564 (90,60 %). La integración verificó el registro Eureka, CRUD por Gateway, compra, descuento, reintento, actualización del pedido y persistencia tras reiniciar los cinco JAR. Al detener Usuarios, una compra nueva devolvió HTTP 503 sin cambiar los pedidos ni el stock. El APK firmado abrió en el emulador. La prueba FCM en segundo plano queda pendiente en el HONOR con el servidor autorizado para enviar. La instalación en Windows queda pendiente de ensayo físico.

@@ -1,0 +1,5 @@
+Eureka UP ['CATALOGO', 'GATEWAY', 'PRODUCTOS', 'USUARIOS']
+Caída de usuarios · HTTP 503, un pedido y stock 3.
+Eureka UP ['CATALOGO', 'GATEWAY', 'PRODUCTOS', 'USUARIOS']
+CRUD, reintento, cambio de estado y reinicio total aprobados.
+Bases ['catalogo.mv.db', 'retiros.mv.db', 'usuarios.mv.db']

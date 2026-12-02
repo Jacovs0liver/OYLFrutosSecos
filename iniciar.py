@@ -15,6 +15,7 @@ def iniciar(nombre, carpeta):
     if not jar.is_file():
         jar = RAIZ / "backend" / nombre / "target" / jar.name
     carpeta.mkdir(parents=True, exist_ok=True)
+    (carpeta / "datos").mkdir(exist_ok=True)
     with (carpeta / f"{nombre}.log").open("ab") as log:
         return subprocess.Popen(["java", "-Xmx192m", "-XX:ActiveProcessorCount=2", "-jar", str(jar),
             "--eureka.client.registry-fetch-interval-seconds=4",

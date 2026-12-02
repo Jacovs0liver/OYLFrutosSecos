@@ -1,0 +1,4 @@
+google_app_id: coincide con el archivo del cliente
+project_id: coincide con el archivo del cliente
+gcm_defaultSenderId: coincide con el archivo del cliente
+google_api_key: coincide con el archivo del cliente
