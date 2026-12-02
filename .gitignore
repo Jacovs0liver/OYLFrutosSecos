@@ -8,3 +8,10 @@
 *.jks
 *.keystore
 google-services.json
+
+/demo/
+/ejecutar/
+__pycache__/
+*firebase-adminsdk*.json
+*service-account*.json
+.env

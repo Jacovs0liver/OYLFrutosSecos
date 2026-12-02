@@ -26,6 +26,7 @@ class AvisosPush : FirebaseMessagingService() {
         if (!u.notificaciones || d["receptor"] != receptor) return
         val aviso = Aviso(usuarioId=u.id, titulo=d["titulo"] ?: return, mensaje=d["mensaje"] ?: return,
                 destino=d["destino"] ?: "Avisos")
+        android.util.Log.i("OYL", "Mensaje FCM recibido para el perfil activo")
         repo.dao.insertarAviso(aviso)
         mostrar(this, aviso)
     }

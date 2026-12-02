@@ -6,7 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 
 interface CatalogoApi {
-    @GET("productos/{id}")
+    @GET("catalogo/{id}")
     suspend fun getProducto(@Path("id") id: Long): FichaProducto
 }
 

@@ -68,6 +68,9 @@ class OylViewModel internal constructor(app: Application, private val repo: OylR
         try { repo.sincronizarProductos() } catch (e: java.io.IOException) {
             avisoRed = "Sin conexión con catálogo. Mostrando datos locales."
         }
+        try { repo.sincronizarPerfil() } catch (e: java.io.IOException) {
+            avisoRed = "Perfil pendiente de sincronizar."
+        }
         val ventas = if (u == null) emptyList() else try { repo.ventas() }
             catch (e: java.io.IOException) { avisoRed = "Sin conexión. Pedidos sin actualizar."; null }
         val anteriores = u?.let { repo.dao.pedidos(it.id, admin) }.orEmpty()

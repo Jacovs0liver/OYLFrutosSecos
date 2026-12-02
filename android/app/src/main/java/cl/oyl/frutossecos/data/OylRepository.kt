@@ -115,6 +115,12 @@ class OylRepository(private val db: OylDatabase, private val ajustes: SharedPref
         return "Bearer $uuid"
     }
 
+    fun sincronizarPerfil() {
+        usuarioActual()?.takeIf { it.rol == "Cliente" }?.let {
+            api.guardarPerfil(sesion(), PerfilRemoto(it.nombre)).respuesta()
+        }
+    }
+
     fun sincronizarProductos() {
         val productos = requireNotNull(api.productos().respuesta().body())
         db.runInTransaction {
@@ -132,6 +138,7 @@ class OylRepository(private val db: OylDatabase, private val ajustes: SharedPref
     fun comprar(modalidad: String, contacto: String): Long {
         validarConfirmacion(modalidad, contacto)
         val u = cliente()
+        api.guardarPerfil(sesion(), PerfilRemoto(u.nombre)).respuesta()
         val items = dao.carrito(u.id).sortedBy { it.productoId }.map { ItemVenta(it.productoId, it.cantidad, it.precio) }
         val prefs = requireNotNull(ajustes)
         val llave = "compra-${u.id}"

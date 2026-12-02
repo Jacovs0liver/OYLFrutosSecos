@@ -28,6 +28,7 @@ class FlujoVentaTest {
     private val gson = Gson()
     private val pedidos = mutableListOf<Venta>()
     private val solicitudes = mutableListOf<Compra>()
+    private var usuariosDisponible = true
     private var rechazar = false
     private val producto = Producto(1, "Almendras naturales", "Frutos secos", "Almendras sin sal", "250 g", 3490, 25)
     private val catalogo = mutableListOf(producto)
@@ -39,7 +40,8 @@ class FlujoVentaTest {
                 val ruta = request.path
                 val respuesta = MockResponse().setHeader("Content-Type", "application/json")
                 return when {
-                    ruta == "/productos" && request.method == "GET" -> respuesta.setBody(gson.toJson(catalogo))
+                    ruta == "/usuarios/me" -> respuesta.setResponseCode(if (usuariosDisponible) 204 else 503)
+                    ruta == "/catalogo" && request.method == "GET" -> respuesta.setBody(gson.toJson(catalogo))
                     ruta == "/pedidos" && request.method == "GET" -> respuesta.setBody(gson.toJson(pedidos))
                     ruta == "/movimientos" -> respuesta.setBody("[]")
                     ruta == "/pedidos" && request.method == "POST" -> {
@@ -162,6 +164,23 @@ class FlujoVentaTest {
         vm.abrir(Ruta.Confirmacion); esperar()
         vm.prepararPago("Retiro en tienda","x"); esperar()
         assertTrue(estado.errores.containsKey("contacto"))
+    }
+
+    @Test fun usuariosCaidoConservaCarritoYPermiteReintentar() {
+        registrar()
+        vm.agregar(1, 1); esperar()
+        usuariosDisponible = false
+        try {
+            repo.comprar("Retiro en tienda", "Cliente de prueba")
+            fail("Debía fallar si usuarios no está disponible")
+        } catch (e: java.io.IOException) {
+            assertTrue(e.message.orEmpty().contains("503"))
+        }
+        assertTrue(solicitudes.isEmpty())
+        assertEquals(1, repo.dao.carrito(estado.usuario!!.id).single().cantidad)
+        usuariosDisponible = true
+        assertEquals(45L, repo.comprar("Retiro en tienda", "Cliente de prueba"))
+        assertTrue(repo.dao.carrito(estado.usuario!!.id).isEmpty())
     }
 
     private fun OylDao.guardarAvisoParaPrueba(usuario: Long): Long {

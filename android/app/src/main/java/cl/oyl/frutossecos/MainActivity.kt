@@ -20,6 +20,8 @@ class MainActivity : ComponentActivity() {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
                 getSharedPreferences("ventas", MODE_PRIVATE).edit().putString("token", token).apply()
                 modelo.registrarPush()
+            }.addOnFailureListener { error ->
+                android.util.Log.w("OYL", "Firebase no pudo obtener el token: " + error.javaClass.simpleName)
             }
         }
         if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 20)
